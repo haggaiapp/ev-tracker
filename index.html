@@ -875,6 +875,7 @@ body.light .bat-tip{background:rgba(0,0,0,.18);}
         <option value="איתורן">📍 איתורן</option>
         <option value="שטיפה">🚿 שטיפה</option>
         <option value="תשלום חודשי">💳 תשלום חודשי</option>
+        <option value="תביעה">⚖️ תביעה</option>
         <option value="אחר">📦 אחר</option>
       </select>
     </div>
@@ -1083,6 +1084,7 @@ body.light .bat-tip{background:rgba(0,0,0,.18);}
         <option value="איתורן">📍 איתורן</option>
         <option value="שטיפה">🚿 שטיפה</option>
         <option value="תשלום חודשי">💳 תשלום חודשי</option>
+        <option value="תביעה">⚖️ תביעה</option>
         <option value="אחר">📦 אחר</option>
       </select>
     </div>
@@ -1092,6 +1094,12 @@ body.light .bat-tip{background:rgba(0,0,0,.18);}
         <option value="חובה">חובה</option>
         <option value="צד ג׳">צד ג׳</option>
         <option value="אחר">אחר — ציין בתיאור</option>
+      </select>
+    </div>
+    <div class="f" id="claimTypeWrap" style="display:none"><label>סוג תביעה</label>
+      <select id="expClaimType">
+        <option value="הוצאה">הוצאה (עלות)</option>
+        <option value="החזר">החזר — מקוזז מהסה"כ כמו חיסכון</option>
       </select>
     </div>
     <div class="f"><label>הערה</label><input type="text" id="expNote" placeholder="פרטים נוספים..."></div>
@@ -4785,7 +4793,7 @@ function syncThemeBtns(){
 // ══════════════════════════════════════════
 let expenses=LS.get('ev4_expenses',[]);
 
-const EXP_ICONS={ביטוח:'🛡️',טיפול:'🔧',צמיגים:'🔄',אגרה:'📋',איתורן:'📍',שטיפה:'🚿','תשלום חודשי':'💳',אחר:'📦'};
+const EXP_ICONS={ביטוח:'🛡️',טיפול:'🔧',צמיגים:'🔄',אגרה:'📋',איתורן:'📍',שטיפה:'🚿','תשלום חודשי':'💳',תביעה:'⚖️',אחר:'📦'};
 
 function saveExpLS(){
   LS.set('ev4_expenses',expenses);
@@ -4855,8 +4863,8 @@ function renderExpTable(){
 
   function rowsHtml(items){
     return items.map(e=>`<tr>
-      <td style="padding:7px 5px">${EXP_ICONS[e.cat]||'📦'} ${e.desc}${e.note?`<div style="font-size:.65rem;color:var(--tx3)">${e.note}</div>`:''}</td>
-      <td style="padding:7px 5px;color:var(--er);font-weight:700;white-space:nowrap">${fmtILS(e.amt,0)}</td>
+      <td style="padding:7px 5px">${EXP_ICONS[e.cat]||'📦'} ${e.desc}${e.claimType==='החזר'?' <span style="font-size:.62rem;color:var(--ok);font-weight:700">(החזר)</span>':''}${e.note?`<div style="font-size:.65rem;color:var(--tx3)">${e.note}</div>`:''}</td>
+      <td style="padding:7px 5px;color:${e.amt<0?'var(--ok)':'var(--er)'};font-weight:700;white-space:nowrap">${fmtILS(e.amt,0)}</td>
       <td style="padding:7px 5px;color:var(--tx3);font-size:.72rem;white-space:nowrap">${e.cat}</td>
       <td style="padding:7px 5px;color:var(--tx3);font-size:.72rem;white-space:nowrap">${fd(e.date)}</td>
       <td style="padding:7px 5px;white-space:nowrap">
@@ -4956,7 +4964,7 @@ function renderExpSummary(){
   const catRows=Object.entries(byCat).sort((a,b)=>b[1]-a[1]).map(([cat,amt])=>`
     <div class="stat-row">
       <span class="stat-lbl">${EXP_ICONS[cat]||'📦'} ${cat}</span>
-      <span class="stat-val y">${fmtILS(amt,0)}</span>
+      <span class="stat-val ${amt<0?'g':'y'}">${fmtILS(amt,0)}</span>
     </div>`).join('');
 
   el.innerHTML=`
@@ -5633,6 +5641,8 @@ function onExpCatChange(){
   const cat=$('expCat')?.value;
   const wrap=$('insTypeWrap');
   if(wrap)wrap.style.display=(cat==='ביטוח')?'block':'none';
+  const cwrap=$('claimTypeWrap');
+  if(cwrap)cwrap.style.display=(cat==='תביעה')?'block':'none';
 }
 function openAddExp(){
   $('mExpT').textContent='הוסף הוצאה';
@@ -5641,6 +5651,7 @@ function openAddExp(){
   $('expDate').value=today();$('expCat').value='אחר';
   $('expInst').value='1';$('expDateEnd').value=today();
   if($('expInsType'))$('expInsType').value='מקיף';
+  if($('expClaimType'))$('expClaimType').value='הוצאה';
   onExpCatChange();
   openModal('mExp');
 }
@@ -5648,24 +5659,28 @@ function editExp(id){
   const e=expenses.find(x=>x.id===id);if(!e)return;
   $('mExpT').textContent='ערוך הוצאה';
   $('expEditId').value=id;
-  $('expDesc').value=e.desc;$('expAmt').value=e.amt;
+  $('expDesc').value=e.desc;$('expAmt').value=Math.abs(e.amt);
   $('expNote').value=e.note||'';$('expDate').value=e.date;$('expCat').value=e.cat;
   $('expInst').value=e.inst||1;$('expDateEnd').value=e.dateEnd||e.date;
   if($('expInsType'))$('expInsType').value=e.insType||'מקיף';
+  if($('expClaimType'))$('expClaimType').value=e.claimType||'הוצאה';
   onExpCatChange();
   openModal('mExp');
 }
 function saveExp(){
-  const desc=$('expDesc').value.trim();const amt=parseFloat($('expAmt').value);
-  if(!desc||isNaN(amt)||amt<0){toast('⚠️ נא למלא תיאור וסכום','e');return;}
+  const desc=$('expDesc').value.trim();const amtIn=parseFloat($('expAmt').value);
+  if(!desc||isNaN(amtIn)||amtIn<0){toast('⚠️ נא למלא תיאור וסכום','e');return;}
   const id=parseInt($('expEditId').value)||0;
   const inst=Math.max(1,parseInt($('expInst').value)||1);
   const cat=$('expCat').value;
   const dateStart=$('expDate').value;
   const dateEnd=$('expDateEnd').value||dateStart;
   const insType=(cat==='ביטוח'&&$('expInsType'))?$('expInsType').value:undefined;
+  const claimType=(cat==='תביעה'&&$('expClaimType'))?$('expClaimType').value:undefined;
+  const amt=(claimType==='החזר')?-amtIn:amtIn;
   const obj={id:id||Date.now(),desc,amt,cat,date:dateStart,dateEnd,inst,note:$('expNote').value.trim()};
   if(insType)obj.insType=insType;
+  if(claimType)obj.claimType=claimType;
   if(id){const idx=expenses.findIndex(x=>x.id===id);if(idx>=0)expenses[idx]=obj;else expenses.push(obj);}
   else expenses.push(obj);
   saveExpLS();closeModal('mExp');renderExp();toast('✅ נשמר');
