@@ -5110,7 +5110,10 @@ function renderExpSummary(){
         const totalSaving=Object.values(byM).reduce((s,m)=>s+(m.fuel-m.cost),0);
         const avgSavingPerMonth=totalSaving/mkeys.length;
         if(avgSavingPerMonth<=0)return '';
-        const roiMonths=Math.ceil(st.carCost/avgSavingPerMonth);
+        // החזרי/הוצאות תביעה מקזזים את עלות הרכב הנדרשת להחזר
+        const claimNet=expenses.filter(e=>e.cat==='תביעה').reduce((s,e)=>s-e.amt,0);
+        const effectiveCarCost=Math.max(0,st.carCost-claimNet);
+        const roiMonths=Math.ceil(effectiveCarCost/avgSavingPerMonth);
         const roiYears=(roiMonths/12).toFixed(1);
         const roiPct=Math.min(100,Math.round((months/roiMonths)*100));
         const roiDone=months>=roiMonths;
@@ -5121,7 +5124,7 @@ function renderExpSummary(){
             ${!roiDone?`<div style="font-size:.72rem;color:var(--tx3)">(${roiMonths} חודשים)</div>`:''}
           </div>
           <div class="ec-bar-track"><div class="ec-bar-fill" style="width:${roiPct}%;background:${roiDone?'var(--ok)':'var(--ac)'}"></div></div>
-          <div class="ec-sub">${roiPct}% מהדרך · חיסכון ממוצע ${fmtILS(avgSavingPerMonth,0)}/חודש</div>
+          <div class="ec-sub">${roiPct}% מהדרך · חיסכון ממוצע ${fmtILS(avgSavingPerMonth,0)}/חודש${claimNet!==0?` · ${claimNet>0?'לאחר קיזוז':'בתוספת'} ⚖️ ${fmtILS(Math.abs(claimNet),0)} תביעה`:''}</div>
           ${roiDone?'<div style="font-size:.7rem;color:var(--ok);font-weight:700;margin-top:4px">🎉 הרכב החזיר את עצמו!</div>':
           `<div style="font-size:.68rem;color:var(--tx3);margin-top:3px">נותרו ${roiMonths-months} חודשים להחזר מלא</div>`}
         </div>`;
